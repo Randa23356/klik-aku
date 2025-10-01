@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Kirim Data ke Server Lain</title>
+  <style>
+    body { font-family: Arial; max-width: 400px; margin: 20px auto; }
+    video, img { width: 100%; border-radius: 6px; margin-top: 10px; }
+    button { margin-top: 10px; padding: 10px; width: 100%; background: #007bff; color: white; border: none; border-radius: 5px; }
+    #status { margin-top: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>🌐 Web 1 → Kirim Data ke Web 2</h2>
+
+  <video id="video" autoplay playsinline></video>
+  <button id="takePhoto">📸 Ambil Foto</button>
+  <canvas id="canvas" style="display:none;"></canvas>
+  <img id="preview" alt="Hasil Foto">
+
+  <button id="sendData">Klik aku</button>
+  <p id="status"></p>
+
+  <script>
+    const serverURL = 'https://cordova-dashboard-production.up.railway.app/collect'; // ganti dgn URL server kamu
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const preview = document.getElementById('preview');
+    const statusText = document.getElementById('status');
+    let photoBlob = null;
+
+    // Nyalakan kamera
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => video.srcObject = stream)
+      .catch(err => statusText.textContent = 'Gagal akses kamera: ' + err.message);
+
+    // Ambil foto dari kamera
+    document.getElementById('takePhoto').addEventListener('click', () => {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      canvas.toBlob(blob => {
+        photoBlob = blob;
+        preview.src = URL.createObjectURL(blob);
+      }, 'image/jpeg');
+    });
+
+    // Kirim lokasi + foto ke Web 2
+    document.getElementById('sendData').addEventListener('click', () => {
+      if (!photoBlob) {
+        statusText.textContent = '📌 Ambil foto dulu';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const formData = new FormData();
+        formData.append('latitude', pos.coords.latitude);
+        formData.append('longitude', pos.coords.longitude);
+        formData.append('photo', photoBlob, 'snapshot.jpg');
+
+        try {
+          const res = await fetch(serverURL, {
+            method: 'POST',
+            body: formData
+          });
+          if (res.ok) {
+            statusText.textContent = '✅ Data berhasil dikirim ke Web 2';
+          } else {
+            statusText.textContent = '❌ Gagal kirim, status: ' + res.status;
+          }
+        } catch (err) {
+          statusText.textContent = '❌ Error kirim: ' + err.message;
+        }
+      }, err => {
+        statusText.textContent = '❌ Gagal ambil lokasi: ' + err.message;
+      });
+    });
+  </script>
+</body>
+</html>
